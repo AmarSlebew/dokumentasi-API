@@ -1,0 +1,545 @@
+openapi: 3.0.3
+info:
+  title: Taskflow API
+  description: |
+    Dokumentasi API Taskflow — dihasilkan dari kode sumber aplikasi.
+
+    API ini menyediakan beberapa fitur utama:
+    - Autentikasi pengguna (JWT)
+    - Manajemen Task (CRUD)
+    - Integrasi Prakiraan Cuaca (OpenWeather)
+    - Pengambilan Quote acak dari layanan eksternal
+
+    Dibuat Oleh:
+      - MUH DIMAS SYAHPUTRA F55124120
+      - MOH FIQHI F55124108
+      - MUHAMMAD NAUFAL AMAR  F55124090
+      - ANDIKA  F55124083
+  version: 1.0.0
+servers:
+- url: https://virtserver.swaggerhub.com/tadulako/Task-manager-API/1.0.0
+  description: SwaggerHub API Auto Mocking
+- url: http://localhost:3333
+  description: Development server
+tags:
+- name: General
+  description: Endpoint umum dan status server
+- name: Authentication
+  description: "Registrasi, login, dan profil pengguna"
+- name: Tasks
+  description: CRUD untuk entitas Task milik user
+- name: Weather
+  description: Endpoint untuk mengambil data cuaca
+- name: Quotes
+  description: Endpoint untuk mengambil quote acak
+paths:
+  /:
+    get:
+      tags:
+      - General
+      summary: Status server
+      description: Mengembalikan pesan sederhana untuk memeriksa apakah server aktif.
+      responses:
+        "200":
+          description: Server aktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200"
+  /register:
+    post:
+      tags:
+      - Authentication
+      summary: Registrasi pengguna baru
+      description: |
+        Mendaftarkan pengguna baru. Field yang diperlukan: `name`, `email`, dan `password`.
+        Email harus unik.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          description: Registrasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+        "400":
+          description: Permintaan tidak valid atau email sudah digunakan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /login:
+    post:
+      tags:
+      - Authentication
+      summary: Login pengguna
+      description: |
+        Autentikasi pengguna menggunakan `email` dan `password`. Mengembalikan token JWT
+        yang digunakan untuk mengakses endpoint yang dilindungi.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Password salah atau request invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /profile:
+    get:
+      tags:
+      - Authentication
+      summary: Ambil profil pengguna
+      description: |
+        Mengambil data profil pengguna dari token Bearer yang dikirim pada header `Authorization`.
+      responses:
+        "200":
+          description: Profil pengguna berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_1"
+        "401":
+          description: Token tidak ditemukan atau tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      security:
+      - bearerAuth: []
+  /tasks:
+    get:
+      tags:
+      - Tasks
+      summary: Ambil daftar task milik pengguna
+      description: |
+        Mengambil semua task yang dimiliki oleh pengguna yang sedang terautentikasi.
+        Header `Authorization: Bearer <token>` diperlukan.
+      responses:
+        "200":
+          description: Daftar task berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_2"
+        "401":
+          description: Token tidak ditemukan atau tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Tasks
+      summary: Buat task baru
+      description: Membuat task baru untuk pengguna terautentikasi.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskCreateRequest"
+        required: true
+      responses:
+        "201":
+          description: Task berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_201"
+        "401":
+          description: Token tidak ditemukan atau tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Kesalahan server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      security:
+      - bearerAuth: []
+  /tasks/{id}:
+    put:
+      tags:
+      - Tasks
+      summary: Perbarui task
+      description: Memperbarui task milik pengguna yang terautentikasi. Hanya owner task yang dapat memperbarui.
+      parameters:
+      - name: id
+        in: path
+        description: ID task (MongoDB ObjectId)
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskUpdateRequest"
+        required: true
+      responses:
+        "200":
+          description: Task berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_3"
+        "401":
+          description: Token tidak ditemukan atau tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Akses ditolak (bukan owner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Tasks
+      summary: Hapus task
+      description: Menghapus task milik pengguna yang terautentikasi. Hanya owner task yang dapat menghapus.
+      parameters:
+      - name: id
+        in: path
+        description: ID task (MongoDB ObjectId)
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Task berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_4"
+        "401":
+          description: Token tidak ditemukan atau tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Akses ditolak (bukan owner)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      security:
+      - bearerAuth: []
+  /weather/{city}:
+    get:
+      tags:
+      - Weather
+      summary: Ambil data cuaca untuk kota
+      description: |
+        Mengambil data cuaca untuk kota tertentu dari layanan OpenWeather. API key
+      parameters:
+      - name: city
+        in: path
+        description: "Nama kota (contoh: jakarta)"
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Data cuaca berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeatherResponse"
+        "400":
+          description: Gagal mengambil data cuaca atau request salah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Kesalahan server atau layanan eksternal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /quotes/random:
+    get:
+      tags:
+      - Quotes
+      summary: Ambil quote acak
+      description: Mengambil satu quote acak dari layanan eksternal.
+      responses:
+        "200":
+          description: Quote berhasil diambil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteResponse"
+        "500":
+          description: Gagal mengambil quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Terjadi kesalahan
+        error:
+          type: string
+          nullable: true
+          example: Detail error (opsional)
+    User:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Jane Doe
+        email:
+          type: string
+          format: email
+          example: jane@example.com
+    RegisterRequest:
+      required:
+      - email
+      - name
+      - password
+      type: object
+      properties:
+        name:
+          type: string
+          example: Nama Pengguna
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: secret123
+    RegisterResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: User berhasil didaftarkan!
+        user:
+          $ref: "#/components/schemas/User"
+    LoginRequest:
+      required:
+      - email
+      - password
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: secret123
+    LoginResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Login berhasil!
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+    Task:
+      type: object
+      properties:
+        _id:
+          type: string
+          description: MongoDB ObjectId
+          example: 64a1f4c2a1b2c3d4e5f67890
+        title:
+          type: string
+          example: Contoh tugas
+        description:
+          type: string
+          nullable: true
+          example: Deskripsi tugas (opsional)
+        userId:
+          type: string
+          description: ID pengguna pemilik task
+          example: 64a1f4c2a1b2c3d4e5f67890
+        createdAt:
+          type: string
+          format: date-time
+          example: 2025-12-06T12:34:56.789Z
+        updatedAt:
+          type: string
+          format: date-time
+          example: 2025-12-06T12:34:56.789Z
+    TaskCreateRequest:
+      required:
+      - title
+      type: object
+      properties:
+        title:
+          type: string
+          example: Belajar AdonisJS
+        description:
+          type: string
+          nullable: true
+          example: Deskripsi tugas
+    TaskUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          example: Judul baru
+        description:
+          type: string
+          nullable: true
+          example: Deskripsi baru
+    QuoteResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        quote:
+          type: string
+          example: The best way to predict the future is to invent it.
+        author:
+          type: string
+          example: Alan Kay
+    WeatherResponse:
+      type: object
+      properties:
+        city:
+          type: string
+          example: jakarta
+        temperature:
+          type: number
+          format: float
+          example: 29.5
+        weather:
+          type: string
+          example: clear sky
+        icon:
+          type: string
+          example: 01d
+    inline_response_200:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Server aktif 🚀
+    inline_response_200_1:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Data profil berhasil diambil!
+        user:
+          $ref: "#/components/schemas/User"
+    inline_response_200_2:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Daftar task berhasil diambil!
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+    inline_response_201:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Task berhasil dibuat!
+        task:
+          $ref: "#/components/schemas/Task"
+    inline_response_200_3:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Task berhasil diperbarui!
+        task:
+          $ref: "#/components/schemas/Task"
+    inline_response_200_4:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Task berhasil dihapus!
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: Masukkan token JWT menggunakan format `Bearer <token>` pada header `Authorization`.
+      scheme: bearer
+      bearerFormat: JWT
